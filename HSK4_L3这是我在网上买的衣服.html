@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HSK 4 第3课：这是我在网上买的衣服</title>
+    
+    <!-- 1. 引入必要库 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- 2. 样式定义 -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap'); 
+        @import url('https://fonts.googleapis.com/css2?family=KaiTi&display=swap');
+        
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #f0fdfa; -webkit-tap-highlight-color: transparent; }
+        .font-kaiti { font-family: "KaiTi", "STKaiti", "楷体", "Ma Shan Zheng", serif; }
+
+        .flip-card { background-color: transparent; perspective: 1000px; }
+        .flip-card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 0.75rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); overflow: hidden; }
+        .flip-card-front { background-color: white; transform: rotateY(0deg); }
+        .flip-card-back { background-color: #ccfbf1; transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fadeIn { animation: fadeIn 0.5s ease-out forwards; }
+        
+        .mi-grid { position: relative; background-color: #fff; border: 2px solid #b91c1c; width: 260px; height: 260px; margin: 0 auto; }
+        .mi-grid::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(45deg, transparent 49.5%, #fecaca 49.5%, #fecaca 50.5%, transparent 50.5%), linear-gradient(-45deg, transparent 49.5%, #fecaca 49.5%, #fecaca 50.5%, transparent 50.5%); z-index: 1; pointer-events: none; }
+        .mi-grid::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, transparent 49.5%, #ef4444 49.5%, #ef4444 50.5%, transparent 50.5%), linear-gradient(to bottom, transparent 49.5%, #ef4444 49.5%, #ef4444 50.5%, transparent 50.5%); z-index: 1; pointer-events: none; }
+
+        .draggable-item { cursor: grab; transition: transform 0.2s; user-select: none; }
+        .draggable-item:active { cursor: grabbing; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+    <!-- Loading UI -->
+    <div id="loading-message" class="fixed inset-0 flex flex-col items-center justify-center bg-teal-50 z-50">
+        <i class="fas fa-circle-notch fa-spin text-4xl text-teal-600 mb-4"></i>
+        <p class="text-xl text-teal-800 font-bold">正在加载课程内容...</p>
+        <div id="timeout-help" class="hidden mt-6 text-center">
+            <p class="text-red-500 mb-2">加载时间过长。</p>
+            <button onclick="window.location.reload()" class="px-4 py-2 bg-teal-600 text-white rounded shadow">刷新页面</button>
+        </div>
+    </div>
+
+    <!-- Error UI -->
+    <div id="error-message" class="hidden fixed inset-0 flex items-center justify-center bg-red-50 z-[60] p-4">
+        <div class="bg-white p-6 rounded-xl shadow-lg max-w-lg w-full border-l-4 border-red-500">
+            <h3 class="text-xl font-bold text-red-600 mb-2">出错了</h3>
+            <div id="error-detail" class="bg-gray-100 p-3 rounded text-xs font-mono text-gray-600 mb-4 break-words whitespace-pre-wrap"></div>
+            <button onclick="window.location.reload()" class="w-full py-2 bg-red-600 text-white rounded hover:bg-red-700">刷新页面</button>
+        </div>
+    </div>
+
+    <div id="root"></div>
+
+    <script>
+        setTimeout(function() {
+            var loader = document.getElementById('loading-message');
+            if (loader && loader.style.display !== 'none') {
+                document.getElementById('timeout-help').style.display = 'block';
+            }
+        }, 5000);
+
+        window.onerror = function(msg, url, line, col, error) {
+            document.getElementById('loading-message').style.display = 'none';
+            document.getElementById('error-message').style.display = 'flex';
+            document.getElementById('error-detail').innerText = "Error: " + msg + "\nLine: " + line;
+            return false;
+        };
+    </script>
+
+    <!-- 4. React 逻辑代码 -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Data ---
+        const vocabulary = [
+            { id: 1, hanzi: '质量', pinyin: 'zhì liàng', meaning: 'quality' },
+            { id: 2, hanzi: '部分', pinyin: 'bù fen', meaning: 'section, part' },
+            { id: 3, hanzi: '商家', pinyin: 'shāng jiā', meaning: 'merchant, seller' },
+            { id: 4, hanzi: '骗', pinyin: 'piàn', meaning: 'to deceive' },
+            { id: 5, hanzi: '要是', pinyin: 'yào shi', meaning: 'if' },
+            { id: 6, hanzi: '申请', pinyin: 'shēn qǐng', meaning: 'to apply' },
+            { id: 7, hanzi: '条件', pinyin: 'tiáo jiàn', meaning: 'condition' },
+            { id: 8, hanzi: '退货', pinyin: 'tuì huò', meaning: 'return goods' },
+            { id: 9, hanzi: '羽毛球', pinyin: 'yǔ máo qiú', meaning: 'badminton' },
+            { id: 10, hanzi: '拍', pinyin: 'pāi', meaning: 'racket' },
+            { id: 11, hanzi: '合适', pinyin: 'hé shì', meaning: 'suitable' },
+            { id: 12, hanzi: '扔', pinyin: 'rēng', meaning: 'to throw away' },
+            { id: 13, hanzi: '盒子', pinyin: 'hé zi', meaning: 'box' },
+            { id: 14, hanzi: '怪不得', pinyin: 'guài bu de', meaning: 'no wonder' },
+            { id: 15, hanzi: '垃圾桶', pinyin: 'lā jī tǒng', meaning: 'trash can' },
+            { id: 16, hanzi: '包装', pinyin: 'bāo zhuāng', meaning: 'package' },
+            { id: 17, hanzi: '浪费', pinyin: 'làng fèi', meaning: 'to waste' },
+            { id: 18, hanzi: '弄', pinyin: 'nòng', meaning: 'to manage/do' },
+            { id: 19, hanzi: '仔细', pinyin: 'zǐ xì', meaning: 'careful' },
+            { id: 20, hanzi: '厚', pinyin: 'hòu', meaning: 'thick' },
+            { id: 21, hanzi: '确实', pinyin: 'què shí', meaning: 'really' },
+            { id: 22, hanzi: '利用', pinyin: 'lì yòng', meaning: 'to use' },
+            { id: 23, hanzi: '材料', pinyin: 'cái liào', meaning: 'material' },
+            { id: 24, hanzi: '资源', pinyin: 'zī yuán', meaning: 'resource' },
+        ];
+
+        const texts = [
+            {
+                id: 1, title: "课文一：在休息室", subtitle: "购物网站与质量", type: "dialogue",
+                speakers: ["莎莉", "大卫"],
+                content: [
+                    { speaker: "莎莉", text: "最近我发现了一个新的购物网站，不仅东西丰富，价格也特别便宜。我以后买东西就在这个网站了。" },
+                    { speaker: "大卫", text: "怪不得你买了这么多衣服。质量怎么样？我最关心的是商品的质量。" },
+                    { speaker: "莎莉", text: "你看我买的衣服不仅价格便宜，质量也非常的好。你放心，大部分商家是不会为了这点儿钱骗人的。再说了，要是买到的东西真的有质量问题或者不满意，你都可以申请无条件退货，所以你可以放心买。" },
+                    { speaker: "大卫", text: "听你这么一说，我也想试试了。我想买羽毛球拍，在超市没有看到合适的，你快告诉我购物网站的名字吧！" }
+                ],
+                questions: [
+                    { id: 'q1_1', type: 'truefalse', question: '莎莉觉得那个新网站的东西不仅多，而且很便宜。', answer: true },
+                    { id: 'q1_2', type: 'choice', question: '大卫最关心什么？', options: ['A. 价格', 'B. 质量', 'C. 颜色', 'D. 大小'], answer: 'B. 质量' }
+                ]
+            },
+            {
+                id: 2, title: "课文二：在客厅", subtitle: "网购包装与浪费", type: "dialogue",
+                speakers: ["莎莉", "大卫"],
+                content: [
+                    { speaker: "大卫", text: "莎莉，你的房间里怎么有这么多的纸盒子？" },
+                    { speaker: "莎莉", text: "上个星期购物网站打折，我买了很多小礼物，准备回国的时候送朋友。这些都是要扔的盒子和塑料袋。" },
+                    { speaker: "大卫", text: "怪不得这几天垃圾桶里都是纸盒子和塑料袋。我觉得网上购物好是好，但是这么多包装，太浪费了！" },
+                    { speaker: "莎莉", text: "是啊，可能是因为商家担心东西在路上被弄坏，所以每一件东西都包得非常仔细，不仅外面有盒子，盒子里面还包了厚厚的塑料袋。这些包装只用一次就扔了，确实浪费，要是能再利用就好了。" },
+                    { speaker: "大卫", text: "纸盒是可以再利用的，要是其他材料也能再利用，就可以节约更多的资源了。" }
+                ],
+                questions: [
+                    { id: 'q2_1', type: 'truefalse', question: '垃圾桶里的纸盒子和塑料袋都是莎莉扔的。', answer: true },
+                    { id: 'q2_2', type: 'choice', question: '商家为什么把东西包得那么仔细？', options: ['A. 为了好看', 'B. 为了多收钱', 'C. 担心东西被弄坏', 'D. 因为盒子太多了'], answer: 'C. 担心东西被弄坏' }
+                ]
+            },
+            {
+                id: 3, title: "课文三：网上购物的利与弊", subtitle: "短文阅读", type: "essay",
+                speakers: ["大卫"],
+                content: [
+                    { speaker: "大卫", text: "莎莉最近发现一个购物网站，不仅东西多，而且价格也十分便宜。她买了不少衣服，东西又便宜又好。她觉得在网上购物很方便，买的东西很快就能寄到，还不用到处跑。" },
+                    { speaker: "大卫", text: "我关心的是东西的质量。她说网上的东西绝大部分是好的。要是东西的质量有问题或者不满意，可以申请无条件退货。听了莎莉的话，我打算在她介绍的购物网站上买一个羽毛球拍。" },
+                    { speaker: "大卫", text: "网上购物虽然有很多优点，但是包装用了一次以后就被扔了，很浪费。我们常常会在垃圾桶里看到扔掉的纸盒子和塑料袋，要是能再利用，就能节约很多资源。" }
+                ],
+                questions: [
+                    { id: 'q3_1', type: 'truefalse', question: '莎莉觉得在网上买东西很麻烦。', answer: false },
+                    { id: 'q3_2', type: 'choice', question: '作者（大卫）觉得网上购物有什么不好？', options: ['A. 太贵了', 'B. 浪费资源', 'C. 东西质量不好', 'D. 速度太慢'], answer: 'B. 浪费资源' }
+                ]
+            }
+        ];
+
+        const grammarPoints = [
+            { id: 1, title: "不仅……也/还/而且……", explanation: "Not only... but also...", examples: [{ cn: "我不仅想学习中文，还想去中国。", en: "I not only want to study Chinese, but also want to go to China." }, { cn: "他不仅聪明，也很努力。", en: "He is not only smart, but also hardworking." }] },
+            { id: 2, title: "要是……就……", explanation: "If... then...", examples: [{ cn: "要是你不想买，就不买吧。", en: "If you don't want to buy it, then don't." }, { cn: "要是他有时间，就和你一起去。", en: "If he has time, he will go with you." }] },
+            { id: 3, title: "怪不得", explanation: "No wonder...", examples: [{ cn: "下雪了，怪不得那么冷。", en: "It's snowing, no wonder it's so cold." }, { cn: "他已经学了三年中文，怪不得中文那么流利。", en: "He has studied Chinese for 3 years, no wonder his Chinese is so fluent." }] }
+        ];
+
+        const grammarFillInBlanks = [
+            { id: 1, sentence: ["他", "喜欢踢足球，", "喜欢打篮球。"], answers: ["不仅", "也"], options: ["不仅", "也", "要是", "就", "怪不得"] },
+            { id: 2, sentence: ["", "明天不下雨，我们", "去公园。"], answers: ["要是", "就"], options: ["不仅", "也", "要是", "就", "怪不得"] },
+            { id: 3, sentence: ["原来他是中国人，", "汉语说得这么好。"], answers: ["怪不得"], options: ["不仅", "也", "要是", "就", "怪不得"] },
+            { id: 4, sentence: ["这件衣服", "好看，质量", "不错。"], answers: ["不仅", "也"], options: ["不仅", "也", "要是", "就", "怪不得"] }
+        ];
+
+        const grammarScramble = [
+            { id: 1, text: "我不仅想学习中文，还想去中国。", translation: "I not only want to study Chinese but also want to go to China.", words: ["我", "不仅", "想", "学习", "中文", "，", "还", "想", "去", "中国"] },
+            { id: 2, text: "他不仅聪明，也很努力。", translation: "He is not only smart but also hardworking.", words: ["他", "不仅", "聪明", "，", "也", "很", "努力"] },
+            { id: 3, text: "不仅他喜欢购物，他的姐姐也喜欢购物。", translation: "Not only does he like shopping, his older sister also likes shopping.", words: ["不仅", "他", "喜欢", "购物", "，", "他的", "姐姐", "也", "喜欢", "购物"] },
+            { id: 4, text: "要是你不想买，就不买吧。", translation: "If you don't want to buy it, then don't.", words: ["要是", "你", "不", "想", "买", "，", "就", "不", "买", "吧"] },
+            { id: 5, text: "要是他有时间，就和你一起去。", translation: "If he has time, he will go with you.", words: ["要是", "他", "有", "时间", "，", "就", "和", "你", "一起", "去"] },
+            { id: 6, text: "要是能再利用就好了。", translation: "If it could be reused, that would be great.", words: ["要是", "能", "再", "利用", "就", "好", "了"] },
+            { id: 7, text: "下雪了，怪不得那么冷。", translation: "It's snowing, no wonder it's so cold.", words: ["下雪", "了", "，", "怪不得", "那么", "冷"] },
+            { id: 8, text: "他已经学了三年中文，怪不得中文那么流利。", translation: "He has studied Chinese for 3 years, no wonder his Chinese is so fluent.", words: ["他", "已经", "学", "了", "三年", "中文", "，", "怪不得", "中文", "那么", "流利"] }
+        ];
+
+        const examData = {
+            part1: [
+                { id: 1, sentence: "这件衣服的____非常好，穿了好几年都没坏。", answer: "质量", options: ["质量", "条件", "商家", "盒子"] },
+                { id: 2, sentence: "这双鞋大小很____，不仅舒服还很漂亮。", answer: "合适", options: ["仔细", "合适", "确实", "浪费"] },
+                { id: 3, sentence: "网上的照片有时候是____人的，实物没那么好。", answer: "骗", options: ["扔", "弄", "骗", "申请"] },
+                { id: 4, sentence: "这个价格____很便宜，我都想买了。", answer: "确实", options: ["不仅", "确实", "要是", "怪不得"] },
+                { id: 5, sentence: "请你____阅读一下考试要求。", answer: "仔细", options: ["浪费", "仔细", "流利", "丰富"] },
+                { id: 6, sentence: "不要买太多不用的东西，太____钱了。", answer: "浪费", options: ["利用", "浪费", "申请", "部分"] }
+            ],
+            part2: [
+                { id: 1, parts: [{id:'A', text:'而且很方便'}, {id:'B', text:'现在网上购物'}, {id:'C', text:'不仅价格便宜'}], correctOrder: ['B', 'C', 'A'] },
+                { id: 2, parts: [{id:'A', text:'就能通过考试'}, {id:'B', text:'只要你努力复习'}, {id:'C', text:'这次HSK四级'}], correctOrder: ['C', 'B', 'A'] },
+                { id: 3, parts: [{id:'A', text:'我们去公园散步吧'}, {id:'B', text:'要是明天天气好'}, {id:'C', text:'顺便拍点照片'}], correctOrder: ['B', 'A', 'C'] },
+                { id: 4, parts: [{id:'A', text:'怪不得他没来'}, {id:'B', text:'他今天生病了'}, {id:'C', text:'还在发烧'}], correctOrder: ['B', 'C', 'A'] },
+                { id: 5, parts: [{id:'A', text:'而且还能保护环境'}, {id:'B', text:'我们应该减少使用塑料袋'}, {id:'C', text:'这不仅节约资源'}], correctOrder: ['B', 'C', 'A'] },
+                { id: 6, parts: [{id:'A', text:'然后再决定买不买'}, {id:'B', text:'你最好先去商店试试'}, {id:'C', text:'不要只看网上的图片'}], correctOrder: ['C', 'B', 'A'] }
+            ],
+            part3: [
+                { id: 1, text: "莎莉最近在网上买了很多东西，因为在这个网站买东西不仅东西丰富，而且价格也很便宜。", question: "莎莉为什么在那个网站买东西？", options: ["质量最好", "可以退货", "价格便宜", "送货快"], answer: "价格便宜" },
+                { id: 2, text: "虽然网上购物很方便，但是不能试穿，有时候会买到不合适的衣服。", question: "网上购物有什么缺点？", options: ["太贵了", "不能试穿", "速度慢", "质量差"], answer: "不能试穿" },
+                { id: 3, text: "现在的包装盒子太多了，如果不回收利用，太浪费了。", question: "作者认为现在的包装怎么样？", options: ["很好看", "很结实", "太浪费", "很便宜"], answer: "太浪费" },
+                { id: 4, text: "这家店承诺无条件退货，所以大卫决定买一个羽毛球拍。", question: "大卫为什么决定买羽毛球拍？", options: ["因为可以退货", "因为很便宜", "因为很喜欢", "因为朋友推荐"], answer: "因为可以退货" }
+            ],
+            part4: [
+                { id: 1, words: ["也", "他", "聪明", "很", "努力", "不仅"], translation: "He is not only smart but also hardworking.", correct: "他不仅聪明也很努力" },
+                { id: 2, words: ["买", "你", "喜欢", "吧", "要是", "就"], translation: "If you like it, then buy it.", correct: "要是你喜欢就买吧" },
+                { id: 3, words: ["没", "今天", "他", "来", "怪不得", "上课"], translation: "No wonder he didn't come to class today.", correct: "怪不得他今天没来上课" },
+                { id: 4, words: ["盒子", "纸", "都是", "垃圾桶", "里"], translation: "The trash can is full of paper boxes.", correct: "垃圾桶里都是纸盒子" },
+                { id: 5, words: ["好", "东西", "的", "质量", "很", "网上"], translation: "The quality of things online is very good.", correct: "网上的东西质量很好" },
+                { id: 6, words: ["无条件", "可以", "申请", "你", "退货"], translation: "You can apply for unconditional return.", correct: "你可以申请无条件退货" }
+            ]
+        };
+
+        // --- 2. Hooks ---
+        const useVoices = () => {
+            const [voices, setVoices] = useState([]);
+            const [selectedVoice, setSelectedVoice] = useState(null);
+            const [rate, setRate] = useState(0.85);
+
+            useEffect(() => {
+                const fetchVoices = () => {
+                    const allVoices = window.speechSynthesis.getVoices();
+                    const preferred = allVoices.filter(v => (v.lang.includes('zh') || v.lang.includes('CN')) && (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('Natural')));
+                    const fallback = allVoices.filter(v => v.lang.includes('zh') || v.lang.includes('CN'));
+                    const available = preferred.length > 0 ? preferred : fallback;
+                    setVoices(available);
+                    if (available.length > 0) { setSelectedVoice(available[0]); }
+                };
+                fetchVoices(); 
+                window.speechSynthesis.onvoiceschanged = fetchVoices;
+            }, []);
+            return { voices, selectedVoice, setSelectedVoice, rate, setRate };
+        };
+
+        // --- 3. Components ---
+
+        const Header = ({ activeTab, setActiveTab }) => (
+            <header className="bg-teal-700 text-white shadow-lg sticky top-0 z-50">
+                <div className="max-w-4xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center">
+                    <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-0"><i className="fas fa-book-reader mr-2"></i>HSK 4 | 第3课</h1>
+                    <nav className="flex space-x-2 bg-teal-800/50 p-1 rounded-lg overflow-x-auto max-w-full">
+                        {['生词', '课文', '语法', '真题练习'].map((tab) => (
+                            <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 rounded-md transition-all whitespace-nowrap text-sm md:text-base ${activeTab === tab ? 'bg-white text-teal-800 font-bold shadow-sm' : 'text-teal-100 hover:bg-teal-600'}`}>{tab}</button>
+                        ))}
+                    </nav>
+                </div>
+            </header>
+        );
+
+        const VoiceSettings = ({ voices, selectedVoice, setSelectedVoice, rate, setRate }) => {
+            return (
+                <div className="bg-white p-3 rounded-lg shadow-sm mb-6 flex flex-col md:flex-row items-center justify-between text-sm gap-4">
+                    <div className="flex items-center gap-2 text-teal-700"><i className="fas fa-volume-up text-lg"></i><span className="font-bold">朗读设置:</span></div>
+                    <div className="flex-1 flex flex-col md:flex-row gap-4 items-center">
+                        <select value={selectedVoice ? selectedVoice.name : ""} onChange={(e) => { const v = voices.find(voice => voice.name === e.target.value); setSelectedVoice(v); }} className="bg-gray-50 border border-gray-200 rounded px-2 py-1 text-gray-700 w-full md:w-auto outline-none focus:border-teal-500">
+                            {voices.map(v => (<option key={v.name} value={v.name}>{v.name.replace('Microsoft', '').replace('Online', '').trim()}</option>))}
+                        </select>
+                        <div className="flex items-center gap-2 w-full md:w-auto">
+                            <span className="text-gray-500 text-xs">语速:</span>
+                            <input type="range" min="0.5" max="1.5" step="0.1" value={rate} onChange={(e) => setRate(parseFloat(e.target.value))} className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"/>
+                            <span className="text-gray-500 text-xs w-8">{rate}x</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const VocabCard = ({ word, voice, rate }) => {
+            const [isFlipped, setIsFlipped] = useState(false);
+            const playAudio = (e) => { e.stopPropagation(); window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(word.hanzi); utterance.lang = 'zh-CN'; utterance.rate = rate || 0.8; if (voice) utterance.voice = voice; window.speechSynthesis.speak(utterance); };
+            return (
+                <div className={`h-56 cursor-pointer group flip-card ${isFlipped ? 'flipped' : ''}`} onClick={() => setIsFlipped(!isFlipped)}>
+                    <div className="flip-card-inner">
+                        <div className="flip-card-front"><div className="w-full h-full flex flex-col items-center justify-center relative"><p className="text-4xl font-bold text-gray-800 mb-2 font-kaiti">{word.hanzi}</p><div className="absolute top-3 right-3 text-teal-500 p-2 z-10" onClick={playAudio}><i className="fas fa-volume-up fa-lg"></i></div><div className="absolute bottom-4 text-gray-400 text-xs flex items-center gap-1"><i className="fas fa-sync-alt"></i> 点击翻转</div></div></div>
+                        <div className="flip-card-back"><p className="text-2xl font-bold text-teal-800 mb-2">{word.pinyin}</p><div className="w-8 h-1 bg-teal-300 rounded-full mb-3"></div><p className="text-gray-700 font-medium px-4 text-lg">{word.meaning}</p><div className="absolute top-3 right-3 text-teal-600 opacity-50 p-2" onClick={playAudio}><i className="fas fa-volume-up"></i></div></div>
+                    </div>
+                </div>
+            );
+        };
+
+        const HanziWriter = ({ vocab }) => {
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const canvasRef = useRef(null);
+            const [isDrawing, setIsDrawing] = useState(false);
+            const [feedback, setFeedback] = useState(""); 
+            const characters = React.useMemo(() => { let chars = []; vocab.forEach(v => { for (let char of v.hanzi) { if (!['（', '）', ' '].includes(char) && !chars.includes(char)) chars.push(char); } }); return chars; }, [vocab]);
+            const currentChar = characters[currentIndex];
+
+            useEffect(() => { clearCanvas(); }, [currentIndex]);
+            const getTouchPos = (e) => { const rect = canvasRef.current.getBoundingClientRect(); const clientX = e.clientX || (e.touches && e.touches[0].clientX); const clientY = e.clientY || (e.touches && e.touches[0].clientY); return { x: clientX - rect.left, y: clientY - rect.top }; };
+            const startDrawing = (e) => { if (e.type === 'touchstart') e.preventDefault(); const {x, y} = getTouchPos(e); const ctx = canvasRef.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.strokeStyle = '#111827'; setIsDrawing(true); };
+            const draw = (e) => { if (!isDrawing) return; if (e.type === 'touchmove') e.preventDefault(); const {x, y} = getTouchPos(e); const ctx = canvasRef.current.getContext('2d'); ctx.lineTo(x, y); ctx.stroke(); };
+            const stopDrawing = () => setIsDrawing(false);
+            const clearCanvas = () => { if(canvasRef.current){const ctx = canvasRef.current.getContext('2d'); ctx.clearRect(0, 0, 260, 260); setFeedback(""); }};
+            const checkWriting = () => { setFeedback('check'); };
+            const confirmGood = () => { setFeedback(''); setTimeout(() => { setCurrentIndex(prev => (prev + 1) % characters.length); }, 300); };
+            const confirmBad = () => { setFeedback(''); clearCanvas(); };
+
+            return (
+                <div className="flex flex-col items-center animate-fadeIn py-4">
+                    <div className="flex items-center justify-between w-64 mb-4 text-teal-700 font-bold"><button onClick={() => setCurrentIndex(prev => (prev - 1 + characters.length) % characters.length)}><i className="fas fa-chevron-left fa-lg"></i></button><span>{currentIndex + 1} / {characters.length}</span><button onClick={() => setCurrentIndex(prev => (prev + 1) % characters.length)}><i className="fas fa-chevron-right fa-lg"></i></button></div>
+                    <div className="mi-grid shadow-lg relative"><div className="absolute inset-0 flex items-center justify-center z-0"><span className="font-kaiti text-[200px] text-gray-100 leading-none select-none">{currentChar}</span></div>{feedback === 'check' && (<div className="absolute inset-0 flex items-center justify-center z-10 bg-white/80"><span className="font-kaiti text-[200px] text-red-600 leading-none select-none opacity-80">{currentChar}</span></div>)}<canvas ref={canvasRef} width={260} height={260} className="absolute inset-0 z-10 touch-none cursor-crosshair" onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} /></div>
+                    <div className="mt-6">{feedback === 'check' ? (<div className="flex flex-col items-center space-y-3"><p className="text-teal-800 font-bold">写对了吗？(Is it correct?)</p><div className="flex space-x-4"><button onClick={confirmBad} className="px-6 py-2 bg-red-100 text-red-600 rounded-lg font-bold"><i className="fas fa-times mr-1"></i> 重写</button><button onClick={confirmGood} className="px-6 py-2 bg-green-100 text-green-600 rounded-lg font-bold"><i className="fas fa-check mr-1"></i> 正确</button></div></div>) : (<div className="flex space-x-4"><button onClick={clearCanvas} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-bold"><i className="fas fa-eraser"></i></button><button onClick={checkWriting} className="px-8 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-bold shadow-lg">检查 (Check)</button></div>)}</div>
+                </div>
+            );
+        };
+
+        const VocabGame = ({ vocab }) => {
+            const [cards, setCards] = useState([]);
+            const [flippedIndices, setFlippedIndices] = useState([]);
+            const [matchedIds, setMatchedIds] = useState([]);
+            const [gameWon, setGameWon] = useState(false);
+            const [level, setLevel] = useState(1);
+            const WORDS_PER_LEVEL = 6;
+            const TOTAL_LEVELS = Math.ceil(vocab.length / WORDS_PER_LEVEL);
+
+            useEffect(() => { startLevel(1); }, []);
+            const startLevel = (lvl) => { const startIndex = (lvl - 1) * WORDS_PER_LEVEL; const endIndex = Math.min(startIndex + WORDS_PER_LEVEL, vocab.length); const currentBatch = vocab.slice(startIndex, endIndex); let gameCards = []; currentBatch.forEach(v => { gameCards.push({ id: v.id, content: v.hanzi, type: 'hanzi' }); gameCards.push({ id: v.id, content: v.meaning, type: 'meaning' }); }); gameCards.sort(() => 0.5 - Math.random()); setCards(gameCards); setFlippedIndices([]); setMatchedIds([]); setGameWon(false); setLevel(lvl); };
+            const handleCardClick = (index) => { if (flippedIndices.length === 2 || matchedIds.includes(cards[index].id) || flippedIndices.includes(index)) return; const newFlipped = [...flippedIndices, index]; setFlippedIndices(newFlipped); if (newFlipped.length === 2) { const card1 = cards[newFlipped[0]]; const card2 = cards[newFlipped[1]]; if (card1.id === card2.id) { setTimeout(() => { const newMatched = [...matchedIds, card1.id]; setMatchedIds(newMatched); setFlippedIndices([]); if (newMatched.length === cards.length / 2) { if (level < TOTAL_LEVELS) { setTimeout(() => startLevel(level + 1), 1000); } else { setGameWon(true); } } }, 500); } else { setTimeout(() => setFlippedIndices([]), 1000); } } };
+
+            return (
+                <div className="animate-fadeIn max-w-2xl mx-auto">
+                    <div className="flex justify-between items-center mb-4"><h3 className="text-lg font-bold text-teal-800">生词消消乐</h3><div className="flex items-center space-x-2"><span className="text-xs bg-teal-100 text-teal-800 px-2 py-1 rounded-full font-bold">Level {level}/{TOTAL_LEVELS}</span><button onClick={() => startLevel(1)} className="text-sm text-gray-500 hover:text-teal-600"><i className="fas fa-redo"></i></button></div></div>
+                    {gameWon ? (<div className="text-center py-12 bg-white rounded-xl shadow-lg"><i className="fas fa-trophy text-6xl text-yellow-400 mb-4 animate-bounce"></i><h2 className="text-2xl font-bold text-gray-800 mb-2">通关成功！</h2><button onClick={() => startLevel(1)} className="bg-teal-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-teal-700">再玩一次</button></div>) : (<div className="grid grid-cols-3 gap-3 md:gap-4">{cards.map((card, idx) => { const isFlipped = flippedIndices.includes(idx); const isMatched = matchedIds.includes(card.id); let baseClass = "h-24 md:h-28 rounded-xl cursor-pointer shadow transition-all duration-300 flex items-center justify-center text-center p-2 text-sm md:text-base font-bold select-none "; if (isMatched) baseClass += "opacity-0 pointer-events-none transform scale-0"; else if (isFlipped) baseClass += "bg-teal-600 text-white transform rotate-y-0"; else baseClass += "bg-white text-gray-800 hover:bg-teal-50 hover:-translate-y-1"; return (<div key={idx} className={baseClass} onClick={() => handleCardClick(idx)}>{isFlipped ? <span>{card.content}</span> : <span className="text-teal-100 text-2xl"><i className="fas fa-question-circle opacity-20"></i></span>}</div>); })}</div>)}
+                </div>
+            );
+        };
+
+        const VocabQuiz = ({ vocab }) => {
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [score, setScore] = useState(0);
+            const [showResult, setShowResult] = useState(false);
+            const [questions, setQuestions] = useState([]);
+            const [feedback, setFeedback] = useState(null);
+            const [wrongOptions, setWrongOptions] = useState([]);
+
+            useEffect(() => { generateQuestions(); }, []);
+            const generateQuestions = () => { const qs = vocab.map(word => { const type = Math.random() > 0.5 ? 'hanzi-to-meaning' : 'meaning-to-hanzi'; const others = vocab.filter(v => v.id !== word.id).sort(() => 0.5 - Math.random()).slice(0, 3); const options = [...others, word].sort(() => 0.5 - Math.random()); return { target: word, type, options, questionText: type === 'hanzi-to-meaning' ? word.hanzi : word.meaning, correctAnswer: type === 'hanzi-to-meaning' ? word.meaning : word.hanzi }; }); setQuestions(qs.sort(() => 0.5 - Math.random())); setCurrentQIndex(0); setScore(0); setShowResult(false); setFeedback(null); setWrongOptions([]); };
+            const handleAnswer = (option, optIdx) => { if (feedback === 'correct') return; const currentQ = questions[currentQIndex]; const optText = currentQ.type === 'hanzi-to-meaning' ? option.meaning : option.hanzi; const isCorrect = optText === currentQ.correctAnswer; if (isCorrect) { setFeedback('correct'); setScore(s => s + 1); setTimeout(() => { setFeedback(null); setWrongOptions([]); if (currentQIndex < questions.length - 1) setCurrentQIndex(prev => prev + 1); else setShowResult(true); }, 1000); } else { setFeedback('wrong'); if (!wrongOptions.includes(optIdx)) setWrongOptions(prev => [...prev, optIdx]); setTimeout(() => setFeedback(null), 1000); } };
+
+            if (questions.length === 0) return <div>Loading...</div>;
+            if (showResult) return (<div className="text-center py-10 bg-white rounded-xl shadow-lg animate-fadeIn"><h2 className="text-3xl font-bold text-teal-800 mb-4">测试完成!</h2><div className="text-6xl font-bold text-teal-600 mb-4">{score} / {questions.length}</div><button onClick={generateQuestions} className="px-6 py-3 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700 shadow-md">再测一次</button></div>);
+            const currentQ = questions[currentQIndex];
+            return (
+                <div className="max-w-xl mx-auto animate-fadeIn">
+                    <div className="mb-6 flex justify-between items-center text-sm text-gray-500"><span>进度: {currentQIndex + 1} / {questions.length}</span><span>得分: {score}</span></div>
+                    <div className="bg-white rounded-xl shadow-lg p-8 mb-6 text-center border-t-4 border-teal-500">
+                        <p className="text-sm text-gray-400 mb-2 uppercase tracking-wider">{currentQ.type === 'hanzi-to-meaning' ? '选择正确的英语意思' : '选择正确的汉字'}</p><h3 className="text-4xl font-bold text-gray-800 mb-8 font-kaiti">{currentQ.questionText}</h3>
+                        <div className="grid gap-3">{currentQ.options.map((opt, idx) => { const optText = currentQ.type === 'hanzi-to-meaning' ? opt.meaning : opt.hanzi; const isCorrectOpt = optText === currentQ.correctAnswer; const isWrong = wrongOptions.includes(idx); let btnClass = "py-3 px-4 rounded-lg border-2 text-lg font-medium transition-all "; if (feedback === 'correct' && isCorrectOpt) { btnClass += "border-green-500 bg-green-50 text-green-700 font-bold"; } else if (isWrong) { btnClass += "border-red-200 bg-red-50 text-red-400 opacity-60 cursor-not-allowed"; } else { btnClass += "border-gray-100 text-gray-600 hover:border-teal-300 hover:text-teal-700 hover:bg-gray-50"; } return (<button key={idx} onClick={() => !isWrong && handleAnswer(opt, idx)} className={btnClass} disabled={isWrong || feedback === 'correct'}>{optText}</button>); })}</div>
+                        {feedback === 'wrong' && <div className="mt-4 text-orange-500 font-bold animate-pulse">再试一次！</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Important: TextQuiz defined BEFORE TextReader ---
+        const TextQuiz = ({ questions }) => {
+            const [selectedAnswers, setSelectedAnswers] = useState({});
+            const handleSelect = (qid, answer) => setSelectedAnswers(prev => ({ ...prev, [qid]: answer }));
+            if (!questions || questions.length === 0) return null;
+            return (
+                <div className="mt-8 pt-6 border-t-2 border-teal-50">
+                    <h4 className="text-lg font-bold text-teal-800 mb-4 flex items-center"><i className="fas fa-clipboard-check mr-2"></i> 阅读理解</h4>
+                    <div className="space-y-6">
+                        {questions.map((q, idx) => (
+                            <div key={q.id} className="bg-gray-50 p-4 rounded-lg">
+                                <p className="font-medium text-gray-800 mb-3">{idx + 1}. {q.question} {q.type === 'truefalse' && <span className="text-xs text-gray-400 ml-2">(对错题)</span>}</p>
+                                <div className="space-y-2">
+                                    {q.type === 'truefalse' ? (
+                                        <div className="flex space-x-4">
+                                            {[true, false].map((val) => {
+                                                const isSelected = selectedAnswers[q.id] === val;
+                                                const isCorrect = val === q.answer;
+                                                let btnClass = "px-4 py-2 rounded-md border text-sm font-bold transition-all flex items-center gap-2 ";
+                                                if (isSelected) btnClass += isCorrect ? "bg-green-100 border-green-500 text-green-700" : "bg-red-100 border-red-500 text-red-700";
+                                                else btnClass += "bg-white border-gray-200 hover:bg-gray-100 text-gray-600";
+                                                return (<button key={val.toString()} onClick={() => handleSelect(q.id, val)} className={btnClass}>{val ? '对 (True)' : '错 (False)'}{isSelected && (isCorrect ? <i className="fas fa-check"></i> : <i className="fas fa-times"></i>)}</button>);
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                            {q.options.map((opt) => {
+                                                const isSelected = selectedAnswers[q.id] === opt;
+                                                const isCorrect = opt === q.answer;
+                                                let btnClass = "px-4 py-2 rounded-md border text-sm text-left transition-all flex justify-between items-center ";
+                                                if (isSelected) btnClass += isCorrect ? "bg-green-100 border-green-500 text-green-700" : "bg-red-100 border-red-500 text-red-700";
+                                                else btnClass += "bg-white border-gray-200 hover:bg-gray-100 text-gray-600";
+                                                return (<button key={opt} onClick={() => handleSelect(q.id, opt)} className={btnClass}><span>{opt}</span>{isSelected && (isCorrect ? <i className="fas fa-check"></i> : <i className="fas fa-times"></i>)}</button>);
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const TextReader = ({ text, voices, selectedVoice, setSelectedVoice, rate }) => {
+            const [roleplayMode, setRoleplayMode] = useState(false);
+            const [myRole, setMyRole] = useState(null); 
+            const [hideMyLines, setHideMyLines] = useState(false);
+
+            // 修正 isEssay 判断逻辑
+            const isEssay = text.type === 'essay'; 
+
+            useEffect(() => { 
+                setRoleplayMode(false); 
+                setMyRole(null); 
+                setHideMyLines(false); 
+            }, [text.id]);
+
+            const speak = (content) => { 
+                window.speechSynthesis.cancel(); 
+                const utterance = new SpeechSynthesisUtterance(content); 
+                utterance.lang = 'zh-CN'; 
+                utterance.rate = rate; 
+                if (selectedVoice) utterance.voice = selectedVoice; 
+                window.speechSynthesis.speak(utterance); 
+            };
+
+            return (
+                <div className="bg-white rounded-xl shadow-md overflow-hidden mb-8 transition-all hover:shadow-lg">
+                    <div className="p-4 md:p-6">
+                        {/* Header */}
+                        <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4 border-b pb-4 border-gray-100">
+                             <div className="flex items-center gap-3">
+                                <span className={`px-2 py-1 rounded text-xs font-bold text-white ${isEssay ? 'bg-orange-400' : 'bg-teal-500'}`}>
+                                    {isEssay ? '短文' : '对话'}
+                                </span>
+                                <h3 className="text-xl font-bold text-gray-800">{text.title}</h3>
+                             </div>
+                            
+                            <div className="flex flex-wrap gap-2">
+                                <button onClick={() => speak(text.content.map(l => l.text).join(' '))} className="px-3 py-1.5 bg-teal-50 text-teal-700 rounded-lg text-sm hover:bg-teal-100 transition-colors font-medium">
+                                    <i className="fas fa-play-circle mr-1"></i> 朗读全文
+                                </button>
+                                
+                                {/* 仅对话显示角色扮演 */}
+                                {!isEssay && (
+                                    <button onClick={() => setRoleplayMode(!roleplayMode)} className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${roleplayMode ? 'bg-teal-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+                                        <i className="fas fa-user-friends mr-1"></i> {roleplayMode ? '退出扮演' : '角色扮演'}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Roleplay Settings */}
+                        {roleplayMode && !isEssay && (
+                            <div className="bg-teal-50 rounded-lg p-4 mb-6 border border-teal-100 animate-fadeIn">
+                                <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+                                    <div>
+                                        <span className="text-sm font-bold text-teal-800 mr-2">1. 选择角色:</span>
+                                        <div className="inline-flex bg-white rounded-lg p-1 shadow-sm">
+                                            {text.speakers.map(speaker => (
+                                                <button key={speaker} onClick={() => setMyRole(speaker)} className={`px-3 py-1 rounded text-sm transition-colors ${myRole === speaker ? 'bg-teal-500 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+                                                    {speaker}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    {myRole && (
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-sm font-bold text-teal-800">2. 难度:</span>
+                                            <button onClick={() => setHideMyLines(!hideMyLines)} className={`px-3 py-1 rounded text-sm border ${hideMyLines ? 'bg-yellow-100 border-yellow-300 text-yellow-800' : 'bg-white border-gray-200 text-gray-600'}`}>
+                                                {hideMyLines ? <><i className="fas fa-eye-slash mr-1"></i> 遮挡台词</> : <><i className="fas fa-eye mr-1"></i> 显示台词</>}
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Text Content */}
+                        <div className="space-y-6">
+                            {text.content.map((line, idx) => {
+                                // 角色扮演逻辑
+                                const isMyRole = roleplayMode && myRole === line.speaker;
+                                
+                                let bubbleClass = "chat-bubble shadow-sm hover:shadow-md transition-shadow cursor-pointer relative pr-10 ";
+                                let containerClass = "flex flex-col mb-2 transition-all duration-300 group ";
+                                
+                                // 样式判断
+                                if (isEssay) {
+                                    // 短文样式
+                                    containerClass += "items-start";
+                                    bubbleClass += "bg-white border-l-4 border-orange-300 w-full rounded-r-lg rounded-bl-none text-gray-800 text-justify";
+                                } else if (roleplayMode && myRole) {
+                                    // 扮演模式
+                                    if (isMyRole) {
+                                        containerClass += "items-end";
+                                        bubbleClass += "chat-right bg-teal-100";
+                                    } else {
+                                        containerClass += "items-start";
+                                        bubbleClass += "chat-left";
+                                    }
+                                } else {
+                                    // 普通对话模式
+                                    containerClass += "items-start";
+                                    bubbleClass += "bg-white border border-gray-100 w-full hover:border-teal-200";
+                                }
+
+                                return (
+                                    <div key={idx} className={containerClass}>
+                                        {/* 显示说话人（非扮演模式或短文不显示） */}
+                                        {!isEssay && !roleplayMode && (
+                                            <span className="text-xs text-gray-400 mb-1 px-2 font-bold flex items-center gap-2">
+                                                {line.speaker}
+                                            </span>
+                                        )}
+                                        
+                                        <div className={bubbleClass} onClick={() => speak(line.text)} title="点击播放">
+                                            <p className={`text-lg md:text-xl text-gray-800 leading-relaxed ${isMyRole && hideMyLines ? 'blur-text' : ''}`}>
+                                                {isEssay && <i className="fas fa-paragraph text-orange-200 mr-2 text-sm"></i>}
+                                                {line.text}
+                                            </p>
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 group-hover:text-teal-500 transition-colors">
+                                                <i className="fas fa-volume-up"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Questions */}
+                        <TextQuiz questions={text.questions} />
+                    </div>
+                </div>
+            );
+        };
+
+        const GrammarCard = ({ point }) => (
+            <div className="bg-white rounded-xl shadow-md p-6 border-l-4 border-teal-500">
+                <h3 className="text-xl font-bold text-gray-800 mb-2">{point.title}</h3>
+                <p className="text-gray-600 mb-4 bg-gray-50 p-3 rounded-lg text-sm">{point.explanation}</p>
+                <div className="space-y-3">{point.examples.map((ex, idx) => (<div key={idx} className="text-sm"><p className="text-gray-800 font-medium mb-1">{ex.cn}</p><p className="text-gray-500 italic">{ex.en}</p></div>))}</div>
+            </div>
+        );
+
+        const GrammarExercises = () => {
+            const [fillAnswers, setFillAnswers] = useState({});
+            const [scrambleStates, setScrambleStates] = useState({});
+
+            useEffect(() => {
+                const initialScramble = {};
+                grammarScramble.forEach(q => {
+                    const shuffled = [...q.words].sort(() => 0.5 - Math.random());
+                    initialScramble[q.id] = { original: q.words, available: shuffled, selected: [], isCorrect: false, feedback: '' };
+                });
+                setScrambleStates(initialScramble);
+            }, []);
+
+            const handleFillChange = (qId, idx, value) => {
+                setFillAnswers(prev => ({ ...prev, [`${qId}-${idx}`]: value }));
+            };
+
+            const checkFillAnswer = (qId, idx, correct) => {
+                const userVal = fillAnswers[`${qId}-${idx}`];
+                if (!userVal) return 'border-gray-300';
+                return userVal === correct ? 'border-green-500 bg-green-50 text-green-700' : 'border-red-500 bg-red-50 text-red-700';
+            };
+
+            const normalize = (str) => str.replace(/[.,?!，。？！\s]/g, '');
+
+            const checkScramble = (selected, targetText) => {
+                 const currentSentence = selected.join('');
+                 return normalize(currentSentence) === normalize(targetText);
+            };
+
+            const handleWordClick = (qId, word, fromSource, indexInList) => {
+                setScrambleStates(prev => {
+                    const current = prev[qId];
+                    if (current.isCorrect) return prev;
+                    let newAvail = [...current.available];
+                    let newSel = [...current.selected];
+                    if (fromSource) { newAvail.splice(indexInList, 1); newSel.push(word); } else { newSel.splice(indexInList, 1); newAvail.push(word); }
+                    
+                    const isCorrect = checkScramble(newSel, grammarScramble.find(q => q.id === qId).text);
+                    const isComplete = newAvail.length === 0;
+                    let feedback = '';
+                    if (isCorrect) feedback = 'correct'; else if (isComplete) feedback = 'incorrect';
+                    return { ...prev, [qId]: { ...current, available: newAvail, selected: newSel, isCorrect, feedback } };
+                });
+            };
+
+            // 拖拽逻辑
+            const onDragStart = (e, index) => { e.dataTransfer.setData("text/plain", index.toString()); };
+            const onDragOver = (e) => { e.preventDefault(); };
+            const onDrop = (e, targetIndex, qId) => {
+                e.preventDefault();
+                const sourceText = e.dataTransfer.getData("text/plain");
+                if (!sourceText) return; 
+                const sourceIndex = parseInt(sourceText);
+                if (isNaN(sourceIndex) || sourceIndex === targetIndex) return;
+                setScrambleStates(prev => {
+                    const current = prev[qId];
+                    if (current.isCorrect) return prev;
+                    const newSel = [...current.selected];
+                    const [moved] = newSel.splice(sourceIndex, 1);
+                    newSel.splice(targetIndex, 0, moved);
+                    const isCorrect = checkScramble(newSel, grammarScramble.find(q => q.id === qId).text);
+                    let feedback = isCorrect ? 'correct' : '';
+                    return { ...prev, [qId]: { ...current, selected: newSel, isCorrect, feedback } };
+                });
+            };
+
+            const resetScramble = (qId) => {
+                const q = grammarScramble.find(item => item.id === qId);
+                const shuffled = [...q.words].sort(() => 0.5 - Math.random());
+                setScrambleStates(prev => ({ ...prev, [qId]: { available: shuffled, selected: [], isCorrect: false, feedback: '' } }));
+            };
+
+            return (
+                <div className="space-y-8 mt-8">
+                    <div className="bg-white rounded-xl shadow-md p-6">
+                        <h3 className="text-xl font-bold text-teal-800 mb-4 border-b pb-2">练习一：选词填空</h3>
+                        <div className="space-y-4">{grammarFillInBlanks.map((q) => (<div key={q.id} className="p-3 bg-gray-50 rounded-lg"><div className="flex flex-wrap items-center gap-2 text-lg leading-loose">{q.sentence.map((part, idx) => (<React.Fragment key={idx}><span>{part}</span>{idx < q.sentence.length - 1 && (<select className={`border-2 rounded px-2 py-1 outline-none appearance-none cursor-pointer font-bold ${checkFillAnswer(q.id, idx, q.answers[idx])}`} onChange={(e) => handleFillChange(q.id, idx, e.target.value)} value={fillAnswers[`${q.id}-${idx}`] || ""}><option value="" disabled>选择</option>{q.options.map(opt => (<option key={opt} value={opt}>{opt}</option>))}</select>)}</React.Fragment>))}</div></div>))}</div>
+                    </div>
+                    <div className="bg-white rounded-xl shadow-md p-6">
+                        <h3 className="text-xl font-bold text-teal-800 mb-4 border-b pb-2">练习二：连词成句 (点击或拖拽排序)</h3>
+                        <div className="space-y-8">{grammarScramble.map((q) => { const state = scrambleStates[q.id]; if (!state) return null; let containerClass = "p-4 rounded-lg transition-colors duration-500 border-2 "; if (state.isCorrect) containerClass += "bg-green-50 border-green-200"; else if (state.feedback === 'incorrect') containerClass += "bg-red-50 border-red-200"; else containerClass += "bg-gray-50 border-transparent"; return (<div key={q.id} className={containerClass}>
+                            <div className="flex flex-col mb-4">
+                                <div className="flex justify-between items-center mb-1">
+                                    <span className="text-sm font-bold text-gray-400">#{q.id}</span>
+                                    <button onClick={() => resetScramble(q.id)} className="text-xs text-teal-600 hover:underline"><i className="fas fa-redo"></i> 重置</button>
+                                </div>
+                                <p className="text-sm text-teal-600 italic">{q.translation}</p>
+                            </div>
+                            <div className={`min-h-[60px] border-b-2 border-dashed mb-4 flex flex-wrap gap-2 p-2 items-center transition-colors ${state.isCorrect ? 'border-green-400' : 'border-gray-300'}`}>{state.selected.map((word, idx) => (<div key={`${word}-${idx}`} draggable={!state.isCorrect} onDragStart={(e) => onDragStart(e, idx)} onDragOver={onDragOver} onDrop={(e) => onDrop(e, idx, q.id)} onClick={() => handleWordClick(q.id, word, false, idx)} className={`draggable-item px-3 py-1 bg-white border shadow-sm rounded text-lg transition-transform active:scale-95 ${state.isCorrect ? 'text-green-700 border-green-200' : 'text-gray-800 border-gray-200 hover:bg-red-50'}`}>{word}</div>))}{state.selected.length === 0 && <span className="text-gray-400 text-sm italic">点击下方词语组成句子...</span>}{state.isCorrect && <i className="fas fa-check-circle text-green-500 text-2xl ml-auto animate-bounce"></i>}</div>
+                            {state.feedback === 'incorrect' && <div className="mb-4 p-2 bg-red-100 text-red-700 rounded text-sm"><strong>错误！正确句子：</strong> {q.text}</div>}
+                            <div className="flex flex-wrap gap-2">{state.available.map((word, idx) => (<button key={`${word}-${idx}`} onClick={() => handleWordClick(q.id, word, true, idx)} className="px-3 py-1 bg-teal-100 text-teal-800 rounded hover:bg-teal-200 transition-colors shadow-sm">{word}</button>))}</div></div>); })}</div>
+                    </div>
+                </div>
+            );
+        };
+
+        const RealExamSection = () => {
+            const [activePart, setActivePart] = useState('part1');
+            const [answers, setAnswers] = useState({});
+            const [feedback, setFeedback] = useState({});
+            
+            // 使用 ref 来存储待选词的随机顺序
+            const shuffledOptionsRef = useRef({}); 
+
+            // 初始化乱序待选词
+            useEffect(() => {
+                 if (examData.part4) {
+                    const shuffled = {};
+                    examData.part4.forEach(q => {
+                        shuffled[q.id] = [...q.words].sort(() => 0.5 - Math.random());
+                    });
+                    shuffledOptionsRef.current = shuffled;
+                 }
+            }, []);
+
+            const handlePart1Select = (qId, option) => setAnswers(prev => ({ ...prev, [`part1-${qId}`]: option }));
+            const handlePart3Select = (qId, option) => setAnswers(prev => ({ ...prev, [`part3-${qId}`]: option }));
+
+            const handleSortDragStart = (e, qId, index) => { e.dataTransfer.setData("text/plain", JSON.stringify({ qId, index })); e.dataTransfer.effectAllowed = "move"; };
+            const handleSortDrop = (e, qId, targetIndex) => {
+                e.preventDefault(); 
+                const raw = e.dataTransfer.getData("text/plain");
+                if(!raw) return;
+                try {
+                    const data = JSON.parse(raw); 
+                    if (data.qId !== qId) return;
+                    const currentOrder = answers[`part2-${qId}`] || examData.part2.find(q => q.id === qId).parts;
+                    const newOrder = [...currentOrder]; const [moved] = newOrder.splice(data.index, 1); newOrder.splice(targetIndex, 0, moved);
+                    setAnswers(prev => ({ ...prev, [`part2-${qId}`]: newOrder }));
+                } catch(e) { console.log('Drop error', e); }
+            };
+
+            const handleSortClick = (qId, partId) => {
+                const key = `part2-${qId}`;
+                const currentOrder = answers[key] || examData.part2.find(q => q.id === qId).parts;
+                const idx = currentOrder.findIndex(p => p.id === partId);
+                if (idx > 0) {
+                    const newOrder = [...currentOrder];
+                    [newOrder[idx - 1], newOrder[idx]] = [newOrder[idx], newOrder[idx - 1]];
+                    setAnswers(prev => ({ ...prev, [key]: newOrder }));
+                }
+            };
+
+            const handleScrambleClick = (qId, word, fromSource, idx) => {
+                const currentSelection = answers[`part4-${qId}`] || []; let newSelection = [...currentSelection];
+                if (fromSource) newSelection.push(word); else newSelection.splice(idx, 1);
+                setAnswers(prev => ({ ...prev, [`part4-${qId}`]: newSelection }));
+            };
+
+            const handleScrambleDragStart = (e, index) => { e.dataTransfer.setData("text/plain", index.toString()); };
+            const handleScrambleDrop = (e, qId, targetIdx) => {
+                e.preventDefault(); 
+                const txt = e.dataTransfer.getData("text/plain");
+                if(!txt) return;
+                const sourceIdx = parseInt(txt);
+                if (isNaN(sourceIdx)) return;
+                const currentSelection = answers[`part4-${qId}`] || []; 
+                if (sourceIdx >= currentSelection.length) return;
+                const newSelection = [...currentSelection];
+                const [moved] = newSelection.splice(sourceIdx, 1); newSelection.splice(targetIdx, 0, moved);
+                setAnswers(prev => ({ ...prev, [`part4-${qId}`]: newSelection }));
+            };
+
+            const checkAnswer = (part) => {
+                let correctCount = 0; let total = examData[part].length; let newFeedback = { ...feedback };
+                if (part === 'part1' || part === 'part3') {
+                    examData[part].forEach(q => { const userAns = answers[`${part}-${q.id}`]; if (userAns === q.answer) { newFeedback[`${part}-${q.id}`] = true; correctCount++; } else { newFeedback[`${part}-${q.id}`] = false; } });
+                } else if (part === 'part2') {
+                    examData.part2.forEach(q => {
+                        const userOrder = answers[`part2-${q.id}`] || q.parts; const userOrderIds = userOrder.map(p => p.id).join(''); const correctOrderIds = q.correctOrder.join('');
+                        if (userOrderIds === correctOrderIds) { newFeedback[`part2-${q.id}`] = true; correctCount++; } else { newFeedback[`part2-${q.id}`] = false; }
+                    });
+                } else if (part === 'part4') {
+                    examData.part4.forEach(q => {
+                        const userSel = answers[`part4-${q.id}`] || []; const userSentence = userSel.join('');
+                        if (userSentence === q.correct) { newFeedback[`part4-${q.id}`] = true; correctCount++; } else { newFeedback[`part4-${q.id}`] = false; }
+                    });
+                }
+                setFeedback(newFeedback); alert(`练习完成！正确率: ${correctCount}/${total}`);
+            };
+
+            return (
+                <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-lg p-6 min-h-[500px]">
+                    <div className="flex justify-between items-center mb-6 border-b pb-4"><h2 className="text-2xl font-bold text-gray-800"><i className="fas fa-edit mr-2 text-teal-600"></i> HSK 4 真题模拟</h2></div>
+                    <div className="flex space-x-2 mb-6 overflow-x-auto pb-2">{[{ id: 'part1', label: '一、选词填空' }, { id: 'part2', label: '二、排列顺序' }, { id: 'part3', label: '三、阅读理解' }, { id: 'part4', label: '四、连词成句' }].map(tab => (<button key={tab.id} onClick={() => setActivePart(tab.id)} className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors ${activePart === tab.id ? 'bg-teal-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{tab.label}</button>))}</div>
+                    {activePart === 'part1' && (<div className="space-y-6 animate-fadeIn">{examData.part1.map((q, idx) => (<div key={q.id} className={`p-4 rounded-lg border ${feedback[`part1-${q.id}`] === true ? 'border-green-500 bg-green-50' : feedback[`part1-${q.id}`] === false ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-gray-50'}`}><div className="mb-3 text-lg font-medium"><span className="text-gray-400 mr-2">{idx+1}.</span>{q.sentence.split('____').map((part, i) => (<span key={i}>{part}{i < q.sentence.split('____').length - 1 && (<span className="inline-block border-b-2 border-teal-500 text-teal-700 px-2 font-bold min-w-[50px] text-center">{answers[`part1-${q.id}`] || "____"}</span>)}</span>))}</div><div className="flex flex-wrap gap-2">{q.options.map(opt => (<button key={opt} onClick={() => handlePart1Select(q.id, opt)} className={`px-3 py-1 rounded border text-sm ${answers[`part1-${q.id}`] === opt ? 'bg-teal-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'}`}>{opt}</button>))}</div></div>))}<button onClick={() => checkAnswer('part1')} className="w-full py-3 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700">提交答案</button></div>)}
+                    {activePart === 'part2' && (<div className="space-y-8 animate-fadeIn"><p className="text-sm text-gray-500 mb-4">提示：点击句子可以将它向上移动，以此调整顺序。</p>{examData.part2.map((q, idx) => { const currentOrder = answers[`part2-${q.id}`] || q.parts; const isCorrect = feedback[`part2-${q.id}`]; return (<div key={q.id} className={`p-4 rounded-lg border-2 ${isCorrect === true ? 'border-green-500 bg-green-50' : isCorrect === false ? 'border-red-500 bg-red-50' : 'border-gray-200'}`}><span className="font-bold text-gray-400 mb-2 block">#{idx + 1}</span><div className="space-y-2">{currentOrder.map((part, index) => (<div key={part.id} onClick={() => handleSortClick(q.id, part.id)} draggable onDragStart={(e) => handleSortDragStart(e, q.id, index)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleSortDrop(e, q.id, index)} className="p-3 bg-white border shadow-sm rounded cursor-pointer hover:shadow-md transition-shadow flex items-center draggable-item"><span className="w-6 h-6 rounded-full bg-teal-100 text-teal-800 text-xs flex items-center justify-center mr-3 font-bold">{part.id}</span>{part.text}</div>))}</div></div>); })}<button onClick={() => checkAnswer('part2')} className="w-full py-3 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700">提交答案</button></div>)}
+                    {activePart === 'part3' && (<div className="space-y-8 animate-fadeIn">{examData.part3.map((q, idx) => (<div key={q.id} className={`p-5 rounded-lg border ${feedback[`part3-${q.id}`] === true ? 'border-green-500' : feedback[`part3-${q.id}`] === false ? 'border-red-500' : 'border-gray-200'}`}><div className="mb-4 bg-gray-50 p-3 rounded text-gray-800 leading-relaxed">{q.text}</div><p className="font-bold text-teal-800 mb-3">{idx+1}. {q.question}</p><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{q.options.map(opt => (<button key={opt} onClick={() => handlePart3Select(q.id, opt)} className={`p-3 rounded text-left border ${answers[`part3-${q.id}`] === opt ? 'bg-teal-50 border-teal-500 text-teal-800 font-bold' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{opt}</button>))}</div></div>))}<button onClick={() => checkAnswer('part3')} className="w-full py-3 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700">提交答案</button></div>)}
+                    {activePart === 'part4' && (<div className="space-y-8 animate-fadeIn"><p className="text-sm text-gray-500 mb-4">提示：点击词语添加或撤回，<strong className="text-teal-600">按住拖动</strong>已选词语可调整顺序。</p>{examData.part4.map((q, idx) => { 
+                        const selected = answers[`part4-${q.id}`] || []; 
+                        
+                        // 逻辑：Available = Shuffled Options - Selected
+                        // 注意：这里需要根据乱序后的 shuffledOptionsRef 来计算，而不是原始 q.words
+                        const allOptions = shuffledOptionsRef.current[q.id] || q.words;
+                        const counts = {}; 
+                        allOptions.forEach(w => counts[w] = (counts[w] || 0) + 1);
+                        selected.forEach(w => counts[w]--);
+                        const availableWords = allOptions.filter(w => { if (counts[w] > 0) { counts[w]--; return true; } return false; });
+                        
+                        const isCorrect = feedback[`part4-${q.id}`]; 
+                        return (<div key={q.id} className={`p-4 rounded-lg border-2 ${isCorrect === true ? 'border-green-500 bg-green-50' : isCorrect === false ? 'border-red-500 bg-red-50' : 'border-gray-200'}`}><div className="mb-3"><span className="text-gray-400 font-bold mr-2">#{idx+1}</span><span className="text-sm text-teal-600 font-medium"><i className="fas fa-language mr-1"></i> {q.translation}</span></div><div className="min-h-[50px] border-b-2 border-dashed border-gray-300 mb-4 flex flex-wrap gap-2 p-2 items-center bg-white rounded">{selected.length === 0 && <span className="text-gray-300 text-sm">点击下方词语...</span>}{selected.map((word, i) => (<div key={`${word}-${i}`} draggable onDragStart={(e) => handleScrambleDragStart(e, i)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleScrambleDrop(e, q.id, i)} onClick={() => handleScrambleClick(q.id, word, false, i)} className="draggable-item px-3 py-1 bg-teal-100 text-teal-800 rounded shadow-sm cursor-pointer hover:bg-red-100 hover:text-red-600" title="点击撤回，按住拖动">{word}</div>))}</div>
+                        {isCorrect === false && (
+                            <div className="mt-2 mb-3 p-2 bg-red-100 text-red-700 rounded flex flex-col gap-2 text-sm">
+                                <div className="flex justify-between items-center">
+                                    <span><i className="fas fa-times-circle mr-1"></i> 答案错误</span>
+                                    <button onClick={() => { setAnswers(prev => { const next = {...prev}; delete next[`part4-${q.id}`]; return next; }); setFeedback(prev => { const next = {...prev}; delete next[`part4-${q.id}`]; return next; }); }} className="bg-white border border-red-300 px-2 py-1 rounded hover:bg-red-50 font-bold text-red-600">重做 (Redo)</button>
+                                </div>
+                                <div className="text-gray-700"><strong>正确答案：</strong> {q.correct}</div>
+                            </div>
+                        )}
+                        <div className="flex flex-wrap gap-2">{availableWords.map((word, i) => (<button key={`${word}-${i}`} onClick={() => handleScrambleClick(q.id, word, true)} className="px-3 py-1 bg-white border border-gray-300 text-gray-700 rounded hover:bg-teal-50 hover:border-teal-300 transition-all shadow-sm">{word}</button>))}</div></div>); })}<button onClick={() => checkAnswer('part4')} className="w-full py-3 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700">提交答案</button></div>)}
+                </div>
+            );
+        };
+
+        // --- Main App ---
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('生词');
+            const [vocabSubTab, setVocabSubTab] = useState('flashcards'); 
+            const { voices, selectedVoice, setSelectedVoice, rate, setRate } = useVoices();
+
+            // 移除 Loading
+            useEffect(() => {
+                const loader = document.getElementById('loading-message');
+                if(loader) loader.style.display = 'none';
+            }, []);
+
+            return (
+                <div className="min-h-screen">
+                    <Header activeTab={activeTab} setActiveTab={setActiveTab} />
+                    
+                    <main className="max-w-4xl mx-auto px-4 pt-8 animate-fadeIn">
+                        
+                        {/* 介绍横幅 */}
+                        <div className="bg-gradient-to-r from-teal-600 to-emerald-700 rounded-2xl p-6 text-white shadow-lg mb-8 relative overflow-hidden">
+                             <div className="relative z-10">
+                                <h2 className="text-3xl font-bold mb-2">这是我在网上买的衣服</h2>
+                                <p className="opacity-90">第3课 | 话题：网络购物、质量与包装</p>
+                             </div>
+                             <i className="fas fa-shopping-bag absolute -right-4 -bottom-4 text-9xl text-white opacity-10 rotate-12"></i>
+                        </div>
+
+                        {/* 全局声音设置 */}
+                        {activeTab === '课文' && voices.length > 0 && (
+                            <VoiceSettings voices={voices} selectedVoice={selectedVoice} setSelectedVoice={setSelectedVoice} rate={rate} setRate={setRate} />
+                        )}
+
+                        {/* 内容切换 */}
+                        <div>
+                            {activeTab === '生词' && (
+                                <div className="space-y-6">
+                                    <div className="flex justify-center space-x-2 mb-6 overflow-x-auto">
+                                        {[
+                                            { id: 'flashcards', label: '生词卡片', icon: 'fas fa-th-large' },
+                                            { id: 'game', label: '消消乐游戏', icon: 'fas fa-gamepad' },
+                                            { id: 'writing', label: '汉字描红', icon: 'fas fa-pen-nib' },
+                                            { id: 'quiz', label: '词汇测试', icon: 'fas fa-clipboard-question' }
+                                        ].map(sub => (
+                                            <button 
+                                                key={sub.id}
+                                                onClick={() => setVocabSubTab(sub.id)}
+                                                className={`px-4 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap ${
+                                                    vocabSubTab === sub.id 
+                                                    ? 'bg-teal-600 text-white shadow-md' 
+                                                    : 'bg-white text-gray-500 hover:bg-gray-100'
+                                                }`}
+                                            >
+                                                <i className={`${sub.icon} mr-1`}></i> {sub.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {vocabSubTab === 'flashcards' && (
+                                        <>
+                                            <div className="flex items-center justify-between text-gray-600 mb-2">
+                                                <span className="text-sm font-semibold flex items-center"><i className="fas fa-list mr-2"></i> 词汇表 ({vocabulary.length})</span>
+                                                <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">提示：点击翻转查看拼音和意思</span>
+                                            </div>
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                                {vocabulary.map(word => (
+                                                    <VocabCard key={word.id} word={word} voice={selectedVoice} rate={rate} />
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
+
+                                    {vocabSubTab === 'game' && <VocabGame vocab={vocabulary} />}
+                                    {vocabSubTab === 'writing' && <HanziWriter vocab={vocabulary} />}
+                                    {vocabSubTab === 'quiz' && <VocabQuiz vocab={vocabulary} />}
+                                </div>
+                            )}
+
+                            {activeTab === '课文' && (
+                                <div className="space-y-8">
+                                    {texts.map(text => (
+                                        <TextReader 
+                                            key={text.id} 
+                                            text={text} 
+                                            voices={voices}
+                                            selectedVoice={selectedVoice}
+                                            setSelectedVoice={setSelectedVoice}
+                                            rate={rate}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+
+                            {activeTab === '语法' && (
+                                <div className="space-y-8">
+                                    <div className="grid md:grid-cols-2 gap-6">
+                                        {grammarPoints.map(point => (
+                                            <GrammarCard key={point.id} point={point} />
+                                        ))}
+                                    </div>
+                                    <GrammarExercises />
+                                </div>
+                            )}
+
+                            {activeTab === '真题练习' && (
+                                <RealExamSection />
+                            )}
+                        </div>
+                    </main>
+                    
+                    <footer className="mt-12 py-6 text-center text-gray-400 text-sm">
+                        <p>© HSK 4 互动学习 | Designed by Tian Laoshi</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
